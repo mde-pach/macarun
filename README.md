@@ -58,6 +58,7 @@ These don't work:
 
 - `sudo`, `ps` and other setuid programs
 - `brew install`
+- scripts that write to `/tmp` directly: use `$TMPDIR` or `mktemp`
 - `actions/setup-python`, which needs `/Users/runner`: use `setup-uv`
 - containers
 
