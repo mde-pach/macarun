@@ -1,0 +1,28 @@
+; What a CI job may do on this Mac. The last matching rule wins.
+; JOB is the job's own folder, HOME the real home folder, and TAG marks this
+; job's refusals in the macOS log.
+(version 1)
+(allow default)
+(define tag (param "TAG"))
+
+; Write only in the job folder, and where macOS's own mktemp creates files.
+(deny file-write* (with message tag))
+(allow file-write* (subpath (param "JOB")) (subpath "/dev"))
+(allow file-write* (regex #"^/private/var/folders/[^/]+/[^/]+/T/tmp\."))
+
+; The home folder is unreadable. That covers SSH keys and keychain files.
+(deny file-read* (subpath (param "HOME")) (with message tag))
+(allow file-read-metadata (subpath (param "HOME")))
+; Every macOS program tries these two, so refusals here would only be noise.
+(allow file-read* (literal (string-append (param "HOME") "/.CFUserTextEncoding")))
+(deny file-read* (subpath (string-append (param "HOME") "/Library/Preferences")) (with no-log))
+
+; No local sockets, such as Docker or the SSH agent. DNS needs mDNSResponder.
+(deny network-outbound (remote unix-socket) (with message tag))
+(allow network-outbound (literal "/private/var/run/mDNSResponder") (subpath (param "JOB")))
+
+; No reaching, or starting, programs outside the sandbox.
+(deny appleevent-send lsopen job-creation (with message tag))
+(deny mach-lookup (global-name-prefix "com.apple.pasteboard") (with message tag))
+(deny signal (with message tag))
+(allow signal (target same-sandbox))

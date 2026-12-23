@@ -1,0 +1,37 @@
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[project]
+name = "macarun"
+version = "0.1.0"
+description = "Run your GitHub Actions macOS jobs on your own Mac, sandboxed, right after a push"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+authors = [{ name = "Maxime de Pachtere" }]
+keywords = ["github-actions", "self-hosted-runner", "macos", "sandbox", "ci"]
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Build Tools",
+]
+
+[project.urls]
+Repository = "https://github.com/mde-pach/macarun"
+
+[project.scripts]
+macarun = "macarun.cli:main"
+
+[dependency-groups]
+dev = ["mypy", "pytest", "ruff"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+
+[tool.ruff.lint]
+extend-select = ["I", "UP", "B", "SIM"]
