@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>macarun: your Mac as a GitHub Actions runner</title>
+<meta name="description" content="Run your GitHub Actions macOS jobs on your own Mac, sandboxed, right after a push.">
+<meta property="og:title" content="macarun">
+<meta property="og:description" content="Your Mac is the macOS runner you were waiting for.">
+<meta property="og:image" content="https://mde-pach.github.io/macarun/assets/social.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/mark.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600&family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1d0812);--soft:light-dark(#ffe9f0,#2f1120);--ink:light-dark(#2b0a18,#fff0f5);--dim:light-dark(#6b4555,#d0a9b9);--red:light-dark(#b81f57,#ff8fb1);--line:light-dark(#f3c6d5,#53263a);--hero:light-dark(#ffc2d4,#4a1229)}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Fredoka,Figtree,sans-serif;font-weight:600;line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(34px,5.5vw,52px)}h2{font-size:clamp(26px,3.4vw,32px);margin-bottom:12px}
+h3{font-size:17px;margin:24px 0 4px}p{margin:0 0 14px;max-width:68ch}a{color:var(--red)}a:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+code,pre{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;font-size:.87em}code{overflow-wrap:anywhere}
+.wrap{max-width:1120px;margin:auto;padding-inline:max(16px,4vw)}
+.hero{background:var(--hero);overflow:hidden}.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:32px;align-items:center;padding-block:clamp(28px,5vw,60px)}
+.hero p{font-size:18px;margin:16px 0 22px}.hero img{width:100%;max-width:400px;justify-self:center}
+.cmd{display:flex;background:#2b0a18;color:#fff3f7;border-radius:12px;overflow:hidden;max-width:560px}.cmd code{flex:1;padding:14px 16px;font-size:14px}
+button{font:600 14px Figtree,sans-serif;min-height:44px;padding:0 16px;border:0;background:#c2255c;color:#fff;cursor:pointer}
+.main{display:grid;grid-template-columns:190px minmax(0,1fr);gap:48px;padding-block:44px}
+nav a{display:block;padding:7px 0;color:var(--dim);text-decoration:none;font-weight:500}nav a:hover{color:var(--red)}nav{position:sticky;top:24px;align-self:start}
+section{margin-bottom:52px}
+pre{background:var(--soft);border-radius:12px;padding:16px;overflow-x:auto;margin:0 0 16px;line-height:1.65;font-size:14px}pre s{color:var(--dim)}pre b{color:var(--red);font-weight:500}
+.can{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:16px}.can>div{background:var(--soft);border-radius:14px;padding:18px 20px}.can .no{background:#b81f57;color:#fff}.can h3{margin:0 0 6px}.can ul{margin:0;padding-left:18px}
+.row{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;padding:12px 0;border-top:1px solid var(--line)}
+ol{padding-left:22px;max-width:68ch}li{margin-bottom:6px}
+.warn{background:#c5dc7a;color:#2b0a18;border-radius:14px;padding:18px 20px}.warn p{margin:0}
+footer{background:var(--hero);padding-block:24px}footer p{margin:0}
+@media(max-width:760px){.hero .wrap,.main{grid-template-columns:minmax(0,1fr)}.hero img{max-width:220px;order:-1}.main{gap:28px}nav{position:static;display:flex;gap:20px;overflow-x:auto}nav a{flex:none}}
+@media(max-width:520px){.can,.row{grid-template-columns:minmax(0,1fr);gap:8px}}
+</style></head><body>
+<div class="hero"><div class="wrap"><div><h1>Your Mac is the macOS runner you were waiting for</h1>
+<p>macarun runs your GitHub Actions macOS jobs on your own Mac, in a sandbox, right after a push.</p>
+<div class="cmd"><code id="cmd">uv tool install git+https://github.com/mde-pach/macarun</code><button id="copy">Copy</button></div></div>
+<img src="assets/mark.svg" alt=""></div></div>
+<div class="wrap main">
+<nav aria-label="Sections"><a href="#start">Get started</a><a href="#workflows">Workflows</a><a href="#how">How it works</a><a href="#sandbox">The sandbox</a><a href="#public">Public repositories</a><a href="#help">Troubleshooting</a></nav>
+<main>
+<section id="start"><h2>Get started</h2><p>You need a Mac, <a href="https://docs.astral.sh/uv/">uv</a>, the <a href="https://cli.github.com/">GitHub CLI</a> logged in with <code>gh auth login</code>, and admin rights on the repository.</p>
+<p>Change one line in your workflow:</p>
+<pre>jobs:
+  test:
+    <s>runs-on: macos-latest</s>
+    <b>runs-on: self-hosted</b></pre>
+<p>Push, then run macarun from the repository:</p><pre>git push &amp;&amp; macarun</pre>
+<p>It exits with 0 only if every workflow of the commit passed, so you can chain it with other commands.</p></section>
+<section id="workflows"><h2>Workflows</h2><h3>Several systems</h3><p>Replace only the macOS entry. Linux and Windows jobs stay on GitHub.</p>
+<pre>strategy:
+  matrix:
+    os: [ubuntu-latest, windows-latest, <b>self-hosted</b>]
+runs-on: ${{ matrix.os }}</pre>
+<h3>Python and Rust</h3><p>Tools in your home folder are hidden from jobs, so install them in the workflow.</p>
+<pre>- uses: astral-sh/setup-uv@v10.4.2      # Python
+- uses: dtolnay/rust-toolchain@stable   # Rust</pre></section>
+<section id="how"><h2>How it works</h2><ol><li>macarun finds the workflow runs of your current commit.</li><li>For each waiting macOS job, it registers a runner that accepts one job only.</li><li>GitHub’s official runner does the work, sandboxed, in a new folder.</li><li>The runner and the folder are deleted. When every run is finished, macarun exits.</li></ol>
+<p>Jobs run one at a time. A job that nobody runs waits on GitHub for 24 hours, then fails.</p></section>
+<section id="sandbox"><h2>The sandbox</h2><div class="can"><div><h3>A job can</h3><ul><li>Write in its own folder</li><li>Read the system, Homebrew and Xcode</li><li>Use the network</li></ul></div><div class="no"><h3>A job can’t</h3><ul><li>Read your home folder, SSH keys or keychain</li><li>Reach Docker or your SSH agent</li><li>Stop your other programs</li></ul></div></div>
+<div class="warn"><p><b>Only run code you trust.</b> A job can still read the environment variables of your other running programs. macOS offers no sandbox rule against it.</p></div>
+<h3>What to use instead</h3>
+<div class="row"><code>actions/setup-python</code><span><code>astral-sh/setup-uv</code></span></div>
+<div class="row"><code>/tmp</code><span><code>$TMPDIR</code> or <code>mktemp</code></span></div>
+<div class="row"><code>brew install</code><span>Install the package on your Mac once. Jobs can use it.</span></div>
+<div class="row"><span><code>sudo</code>, containers</span><span>Not available. Keep these jobs on GitHub’s runners.</span></div></section>
+<section id="public"><h2>Public repositories</h2><p>Anyone can open a pull request with code to run. macarun refuses to start until GitHub asks for your approval before running workflows from every outside contributor:</p>
+<pre>gh api -X PUT repos/OWNER/REPO/actions/permissions/fork-pr-contributor-approval \
+  -f approval_policy=all_external_contributors</pre><p>Read a pull request before you approve it: its code will run on your Mac.</p></section>
+<section id="help"><h2>Troubleshooting</h2>
+<h3>“blocked by the sandbox”</h3><p>A failed job tried something it isn’t allowed to do. The message names the program and the path. Look for it in the list above.</p>
+<h3>“GitHub has no workflow run for this commit”</h3><p>The commit isn’t pushed, or no workflow is triggered by it.</p>
+<h3>Stopping a job</h3><p>Press Ctrl-C. macarun stops the job and cleans up. Re-run it from GitHub, then start macarun again.</p></section>
+</main></div>
+<footer><div class="wrap"><p><a href="https://github.com/mde-pach/macarun">GitHub</a> · MIT license</p></div></footer>
+<script>document.getElementById('copy').onclick=async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText(document.getElementById('cmd').textContent);b.textContent='Copied'}catch{b.textContent='Select it'}}</script>
+</body></html>
