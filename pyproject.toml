@@ -31,6 +31,7 @@ dev = ["mypy", "pytest", "ruff"]
 
 [tool.mypy]
 strict = true
+platform = "darwin"
 files = ["src", "tests"]
 
 [tool.ruff.lint]
