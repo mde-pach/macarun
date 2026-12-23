@@ -27,6 +27,15 @@ def job_waiting(sha: str) -> bool:
     )
 
 
+def job_is_from(sha: str, runner_name: str) -> bool:
+    """Whether the job GitHub gave to this runner belongs to the commit."""
+    return any(
+        job.runner == runner_name
+        for run in github.runs(sha)
+        for job in github.jobs(run)
+    )
+
+
 def macarun() -> int:
     name, public = github.repo()
     if public and not github.outsiders_need_approval():
@@ -52,7 +61,9 @@ def macarun() -> int:
     # A finished job can unlock others, so stay until every run is completed.
     while any(run.status != "completed" for run in runs):
         if job_waiting(sha):
-            runner.run_job(lambda: job_waiting(sha))
+            runner.run_job(
+                lambda: job_waiting(sha), lambda name: job_is_from(sha, name)
+            )
         else:
             time.sleep(runner.POLL)
         runs = github.runs(sha)

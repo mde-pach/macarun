@@ -19,6 +19,7 @@ right after a push. Results show up on GitHub as usual.
 
 - **One command.** It runs the waiting jobs, then exits. No background service, no configuration file.
 - **Sandboxed, without a VM.** Jobs run in Apple's built-in sandbox and can't read your home folder.
+- **Only your commit.** A job from any other commit is refused before it runs anything.
 - **Clean.** Each job gets a new folder and a one-job runner. Both are gone when it ends.
 
 ## Get started

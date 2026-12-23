@@ -39,10 +39,14 @@ class FakeGitHub:
         ]
 
     def jobs(self, run: Run) -> list[Job]:
-        return [Job("queued", labels) for labels in self.waiting]
+        return [Job("queued", labels, "macarun-1") for labels in self.waiting]
 
-    def run_job(self, still_needed: Callable[[], bool]) -> None:
+    def run_job(
+        self, still_needed: Callable[[], bool], is_ours: Callable[[str], bool]
+    ) -> None:
         assert still_needed()
+        assert is_ours("macarun-1")
+        assert not is_ours("macarun-2")
         self.ran += 1
         self.waiting.pop()
 

@@ -1,6 +1,7 @@
 """What job.sb blocks and allows, checked by running real commands in it."""
 
 import os
+import socket
 import subprocess
 from datetime import datetime
 from pathlib import Path
@@ -47,6 +48,21 @@ def test_local_sockets_are_blocked(job: Path) -> None:
     connect = 'IO::Socket::UNIX->new("/private/var/run/usbmuxd") or die $!'
     result = run(job, "/usr/bin/perl", "-MIO::Socket::UNIX", "-e", connect)
     assert "Operation not permitted" in result.stderr
+
+
+@outside_job
+def test_servers_already_running_are_unreachable(job: Path) -> None:
+    with socket.create_server(("127.0.0.1", 0)) as server:
+        connect = f"nc -z 127.0.0.1 {server.getsockname()[1]}"
+        assert subprocess.run(connect.split(), check=False).returncode == 0
+        assert sh(job, connect).returncode != 0
+
+
+def test_a_job_reaches_its_own_server(job: Path) -> None:
+    serve = "use IO::Socket::INET; $s = IO::Socket::INET->new(Listen => 1, LocalAddr => '127.0.0.1') or die $!;"
+    connect = "IO::Socket::INET->new(PeerAddr => '127.0.0.1', PeerPort => $s->sockport) or die $!"
+    result = run(job, "/usr/bin/perl", "-e", f"{serve} {connect}")
+    assert result.returncode == 0, result.stderr
 
 
 def test_login_keychain_is_hidden(job: Path) -> None:

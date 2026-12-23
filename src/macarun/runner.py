@@ -26,6 +26,16 @@ PROFILE = Path(__file__).with_name("job.sb")
 PATH = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 DARWIN_USER_TEMP_DIR = 65537  # confstr(3); Python has no name for it.
 POLL = 3.0
+RECOGNISE = 15.0  # Seconds to find out which commit a job belongs to.
+
+# GitHub's runner starts this program once it has a job, before reading any of it.
+# It waits here until macarun has checked the job. A job that is refused never runs:
+# unlike a pre-job hook, nothing in the workflow can influence this.
+GATE = """\
+#!/bin/sh
+while [ ! -e "{job}/approved" ]; do sleep 0.1; done
+exec "{job}/bin/Runner.Worker.real" "$@"
+"""
 
 
 class RunnerError(Exception):
@@ -57,10 +67,33 @@ def install() -> Path:
     return target
 
 
+def install_gate(job: Path) -> None:
+    worker = job / "bin/Runner.Worker"
+    worker.rename(job / "bin/Runner.Worker.real")
+    worker.write_text(GATE.format(job=job))
+    worker.chmod(0o755)
+
+
+def local_ports() -> list[int]:
+    """The TCP ports that the user's programs listen on."""
+    lsof = ["/usr/sbin/lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fn"]
+    # lsof also exits with 1 when nothing listens, so errors show on stderr only.
+    result = subprocess.run(lsof, check=False, capture_output=True, text=True)
+    if result.stderr:
+        raise RuntimeError(f"cannot list the local servers: {result.stderr.strip()}")
+    return sorted({int(port) for port in re.findall(r":(\d+)$", result.stdout, re.MULTILINE)})
+
+
 def sandboxed(job: Path, *command: str) -> list[str]:
+    # A job may use its own local servers, but not those already running.
+    closed = [
+        f'(deny network-outbound (remote ip "localhost:{port}") (with message tag))'
+        for port in local_ports()
+    ]
+    profile = "\n".join([PROFILE.read_text(), *closed])
     params = {"JOB": str(job), "HOME": str(Path.home()), "TAG": job.name}
     defines = [f"-D{key}={value}" for key, value in params.items()]
-    return ["sandbox-exec", *defines, "-f", str(PROFILE), *command]
+    return ["sandbox-exec", *defines, "-p", profile, *command]
 
 
 def environment(job: Path) -> dict[str, str]:
@@ -116,13 +149,17 @@ def stop(process: subprocess.Popen[bytes]) -> None:
         process.wait()
 
 
-def run_job(still_needed: Callable[[], bool]) -> None:
-    """Run the next waiting job, or none if `still_needed` turns false first."""
+def run_job(still_needed: Callable[[], bool], is_ours: Callable[[str], bool]) -> None:
+    """Run the next waiting job, or none if `still_needed` turns false first.
+
+    GitHub chooses the job, so `is_ours` tells if the one given to a runner may run.
+    """
     template = install()
     with job_folder() as folder:
         job = Path(folder)
         # -c makes copy-on-write clones, so the copy is instant and takes no space.
         subprocess.run(["cp", "-cR", f"{template}/.", job], check=True)
+        install_gate(job)
         (job / "home").mkdir()
         (job / "tmp").mkdir()
         log = job / "macarun.log"
@@ -141,7 +178,7 @@ def run_job(still_needed: Callable[[], bool]) -> None:
                     start_new_session=True,
                 )
             try:
-                follow(process, log, runner_id, still_needed)
+                follow(process, job, runner_id, still_needed, is_ours)
             finally:
                 stop(process)
         finally:
@@ -152,18 +189,31 @@ def run_job(still_needed: Callable[[], bool]) -> None:
                 print(f"    blocked by the sandbox: {refusal}")
 
 
+def recognised(name: str, is_ours: Callable[[str], bool]) -> bool:
+    deadline = time.monotonic() + RECOGNISE
+    while not (ours := is_ours(name)) and time.monotonic() < deadline:
+        time.sleep(POLL / 3)
+    return ours
+
+
 def follow(
     process: subprocess.Popen[bytes],
-    log: Path,
+    job: Path,
     runner_id: int,
     still_needed: Callable[[], bool],
+    is_ours: Callable[[str], bool],
 ) -> None:
+    log = job / "macarun.log"
     started = False
     while process.poll() is None:
         time.sleep(POLL)
         text = log.read_text(errors="replace")
         if not started and (match := re.search(r"Running job: (.+)", text)):
             started = True
+            if not recognised(job.name, is_ours):
+                print(f"  {match[1]}: refused, it is not from this commit", flush=True)
+                return
+            (job / "approved").touch()
             print(f"  {match[1]} ...", flush=True)
         # GitHub refuses to delete a busy runner, so this cannot drop a job.
         if not started and not still_needed() and github.delete_runner(runner_id):

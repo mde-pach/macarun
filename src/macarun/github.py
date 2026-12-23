@@ -20,6 +20,7 @@ class Run:
 class Job:
     status: str
     labels: frozenset[str]
+    runner: str | None = None
 
 
 def gh(*args: str) -> str:
@@ -51,7 +52,8 @@ def runs(sha: str) -> list[Run]:
 def jobs(run: Run) -> list[Job]:
     data = api(f"{REPO}/actions/runs/{run.id}/jobs?per_page=100")
     return [
-        Job(j["status"], frozenset(map(str.lower, j["labels"]))) for j in data["jobs"]
+        Job(j["status"], frozenset(map(str.lower, j["labels"])), j["runner_name"])
+        for j in data["jobs"]
     ]
 
 
