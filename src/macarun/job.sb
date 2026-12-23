@@ -7,6 +7,8 @@
 
 ; Write only in the job folder, and where macOS's own mktemp creates files.
 (deny file-write* (with message tag))
+; Python shrugs off an unwritable cache, so do not report it.
+(deny file-write* (regex #"/__pycache__(/|$)") (with no-log))
 (allow file-write* (subpath (param "JOB")) (subpath "/dev"))
 (allow file-write* (regex #"^/private/var/folders/[^/]+/[^/]+/T/tmp\."))
 

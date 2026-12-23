@@ -1,7 +1,10 @@
 """run_job with a stand-in for GitHub's runner: a run.sh script."""
 
 import os
+import select
 import signal
+import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -127,21 +130,57 @@ def test_a_runner_that_dies_early_is_an_error(
     assert fake.deleted == [7]
 
 
+def test_stop_accepts_a_group_with_only_a_zombie_left() -> None:
+    # The leader exits and leaves a dead child, which a living parent outside
+    # the group has not collected. macOS then answers EPERM, not ESRCH.
+    script = """
+import os, sys
+if os.fork() == 0:
+    child = os.fork()
+    if child == 0:
+        os._exit(0)
+    os.setpgid(0, 0)
+    os.waitid(os.P_PID, child, os.WEXITED | os.WNOWAIT)
+    print("ready", flush=True)
+    sys.stdin.read()
+else:
+    os.close(1)
+    os._exit(0)
+"""
+    process = subprocess.Popen(
+        [sys.executable, "-c", script],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        start_new_session=True,
+    )
+    assert process.stdin and process.stdout
+    assert process.stdout.readline() == b"ready\n"
+    process.wait()
+    with pytest.raises(PermissionError):
+        os.killpg(process.pid, 0)
+    runner.stop(process)
+    process.stdin.close()
+    process.stdout.close()
+
+
 def test_ctrl_c_stops_the_job_and_its_children(
     fake: FakeGitHub, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    pids: list[int] = []
+    exits = select.kqueue()
 
     def interrupt() -> bool:
         pid = fake.folders[0] / "pid"
         if pid.exists() and pid.read_text():
-            pids.append(int(pid.read_text()))
+            child = int(pid.read_text())
+            watch = select.kevent(
+                child, select.KQ_FILTER_PROC, select.KQ_EV_ADD, select.KQ_NOTE_EXIT
+            )
+            exits.control([watch], 0)
             os.kill(os.getpid(), signal.SIGINT)
         return True
 
     install(monkeypatch, tmp_path, "sleep 60 &\necho $! > pid\nwait")
     with pytest.raises(KeyboardInterrupt):
         runner.run_job(interrupt)
-    with pytest.raises(ProcessLookupError):
-        os.kill(pids[0], 0)
+    assert exits.control(None, 1, 0), "the child outlived run_job"
     assert not fake.folders[0].exists()

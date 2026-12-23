@@ -107,8 +107,12 @@ def stop(process: subprocess.Popen[bytes]) -> None:
     except subprocess.TimeoutExpired:
         pass
     finally:
-        with suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGKILL)
+        # Killing takes a moment, so repeat until nobody is left to receive it.
+        # macOS answers EPERM, not ESRCH, when only dead processes remain.
+        with suppress(ProcessLookupError, PermissionError):
+            while True:
+                os.killpg(process.pid, signal.SIGKILL)
+                time.sleep(0.01)
         process.wait()
 
 
