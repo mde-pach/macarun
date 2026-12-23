@@ -25,6 +25,11 @@
 
 ; No reaching, or starting, programs outside the sandbox.
 (deny appleevent-send lsopen job-creation (with message tag))
+; The service that starts apps outside the sandbox (see ZDI-26-451).
+(deny mach-lookup
+    (global-name "com.apple.launchservicesd")
+    (global-name "com.apple.coreservices.launchservicesd")
+    (with message tag))
 (deny mach-lookup (global-name-prefix "com.apple.pasteboard") (with message tag))
 (deny signal (with message tag))
 (allow signal (target same-sandbox))

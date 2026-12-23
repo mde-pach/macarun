@@ -50,6 +50,11 @@ def test_local_sockets_are_blocked(job: Path) -> None:
     assert "Operation not permitted" in result.stderr
 
 
+def test_running_apps_are_hidden(job: Path) -> None:
+    result = run(job, "/usr/bin/lsappinfo", "list")
+    assert "bundleID" not in result.stdout
+
+
 @outside_job
 def test_servers_already_running_are_unreachable(job: Path) -> None:
     with socket.create_server(("127.0.0.1", 0)) as server:

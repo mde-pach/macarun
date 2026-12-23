@@ -81,7 +81,9 @@ def local_ports() -> list[int]:
     result = subprocess.run(lsof, check=False, capture_output=True, text=True)
     if result.stderr:
         raise RuntimeError(f"cannot list the local servers: {result.stderr.strip()}")
-    return sorted({int(port) for port in re.findall(r":(\d+)$", result.stdout, re.MULTILINE)})
+    return sorted(
+        {int(port) for port in re.findall(r":(\d+)$", result.stdout, re.MULTILINE)}
+    )
 
 
 def sandboxed(job: Path, *command: str) -> list[str]:
